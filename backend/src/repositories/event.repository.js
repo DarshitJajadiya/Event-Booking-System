@@ -93,10 +93,38 @@ async function update(id, fields) {
   return toEvent(rows[0]);
 }
 
+/**
+ * Locks the event row until the surrounding transaction ends, so concurrent
+ * bookings for the same event run one after another.
+ * @param client a client inside a transaction
+ * @returns {{ id, startsAt: Date, seatsAvailable }} or null if it does not exist
+ */
+async function lockById(id, client) {
+  const { rows } = await client.query(
+    'SELECT id, starts_at, seats_available FROM events WHERE id = $1 FOR UPDATE',
+    [id],
+  );
+  if (!rows[0]) return null;
+  return { id: rows[0].id, startsAt: rows[0].starts_at, seatsAvailable: rows[0].seats_available };
+}
+
+/**
+ * Adds `delta` (negative to remove) to the seats available in one atomic
+ * UPDATE. Returns the updated event, or null if it does not exist.
+ * @param executor the pool, or a client inside a transaction
+ */
+async function changeSeats(id, delta, executor = db) {
+  const { rows } = await executor.query(
+    `UPDATE events SET seats_available = seats_available + $2 WHERE id = $1 RETURNING ${COLUMNS}`,
+    [id, delta],
+  );
+  return toEvent(rows[0]);
+}
+
 /** Deletes the event (and, via ON DELETE CASCADE, its bookings). Returns true if it existed. */
 async function remove(id) {
   const { rowCount } = await db.query('DELETE FROM events WHERE id = $1', [id]);
   return rowCount > 0;
 }
 
-module.exports = { create, findUpcoming, update, remove };
+module.exports = { create, findUpcoming, update, lockById, changeSeats, remove };

@@ -131,6 +131,10 @@ All errors share one shape: `{ "error": { "message": "...", "details": { "<field
 | POST | `/api/events` | Create an event. *Admin.* | 201 `{ event }`, 400 invalid input, 409 duplicate event code |
 | PUT | `/api/events/:id` | Update the fields sent. *Admin.* | 200 `{ event }`, 400, 404, 409 duplicate event code |
 | DELETE | `/api/events/:id` | Delete an event and its bookings. *Admin.* | 204, 404 |
+| POST | `/api/events/:id/add-seats` | Add seats with `{ "seats": 50 }` (1 to 1,000,000). *Admin.* | 200 `{ event }`, 400, 404 |
+| POST | `/api/events/:id/book` | Book tickets with `{ "tickets": 2 }`. *Signed in.* | 201 `{ booking }`, 400 invalid count, more than seats available, or sold out, 404, 409 event already started |
+| GET | `/api/bookings/me` | The signed-in user's bookings, newest first, with event details and a `canCancel` flag. *Signed in.* | 200 `{ bookings }` |
+| POST | `/api/bookings/:id/cancel` | Cancel your own booking before the event starts; its tickets return to the event. *Signed in.* | 200 `{ booking }`, 403 not your booking, 404, 409 already cancelled or event started |
 
 Event body (all fields required to create; any subset to update):
 
@@ -152,6 +156,15 @@ Event body (all fields required to create; any subset to update):
 - `ticketPrice`: 0 or more, with at most 2 decimals.
 - `seatsAvailable`: a whole number, 0 or more.
 
+#### Booking rules and how they are enforced
+
+| Rule | How |
+|------|-----|
+| Tickets are a whole number ≥ 1 and ≤ seats available; invalid requests change nothing | Validated before and inside the booking transaction; any failure rolls back |
+| Past events cannot be booked | Start time checked inside the transaction |
+| No overselling under concurrent bookings | The event row is locked (`SELECT … FOR UPDATE`) while seats are checked and reduced |
+| Total price = ticket price at booking time × tickets | Calculated in SQL with exact `NUMERIC` arithmetic and stored on the booking |
+| Only the booking's owner can cancel, only before the event starts, and only once | The booking row is locked while ownership, status and start time are checked; tickets return to the event in the same transaction |
 #### Authentication flow
 
 - **Access token:** a JWT (default lifetime 15 minutes, `ACCESS_TOKEN_EXPIRES_IN`). Send it as

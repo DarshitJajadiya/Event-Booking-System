@@ -1,0 +1,94 @@
+/**
+ * Data access for the bookings table. Functions that take `client` must run
+ * inside a transaction (see db/transaction.js).
+ */
+const db = require('../db');
+
+const BOOKING_WITH_EVENT = `
+  SELECT b.id, b.tickets, b.total_price, b.status, b.booked_at, b.cancelled_at,
+         e.id AS event_id, e.event_code, e.name, e.venue, e.category, e.starts_at
+  FROM bookings b
+  JOIN events e ON e.id = b.event_id`;
+
+/** Maps a joined booking + event row to the API shape. */
+function toBooking(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    tickets: row.tickets,
+    totalPrice: Number(row.total_price),
+    status: row.status,
+    bookedAt: row.booked_at.toISOString(),
+    cancelledAt: row.cancelled_at ? row.cancelled_at.toISOString() : null,
+    // Same rule the cancel endpoint enforces, so the UI can show or hide "Cancel".
+    canCancel: row.status === 'confirmed' && row.starts_at > new Date(),
+    event: {
+      id: row.event_id,
+      eventCode: row.event_code,
+      name: row.name,
+      venue: row.venue,
+      category: row.category,
+      startsAt: row.starts_at.toISOString(),
+    },
+  };
+}
+
+/**
+ * Inserts a confirmed booking. The total is computed in SQL from the event's
+ * current ticket price, in exact NUMERIC arithmetic, so it reflects the
+ * price at the moment of booking. Returns the new booking id.
+ */
+async function create({ userId, eventId, tickets }, client) {
+  const { rows } = await client.query(
+    `INSERT INTO bookings (user_id, event_id, tickets, total_price)
+     SELECT $1, id, $3::int, ticket_price * $3::int FROM events WHERE id = $2
+     RETURNING id`,
+    [userId, eventId, tickets],
+  );
+  return rows[0].id;
+}
+
+/** @param executor the pool, or a client inside a transaction */
+async function findById(id, executor = db) {
+  const { rows } = await executor.query(`${BOOKING_WITH_EVENT} WHERE b.id = $1`, [id]);
+  return toBooking(rows[0]);
+}
+
+/** A user's bookings, newest first. */
+async function findByUser(userId) {
+  const { rows } = await db.query(`${BOOKING_WITH_EVENT} WHERE b.user_id = $1 ORDER BY b.booked_at DESC, b.id DESC`, [
+    userId,
+  ]);
+  return rows.map(toBooking);
+}
+
+/**
+ * Locks the booking row until the transaction ends, so two cancellations of
+ * the same booking run one after another.
+ * @returns {{ id, userId, eventId, tickets, status, eventStartsAt: Date }} or null
+ */
+async function lockById(id, client) {
+  const { rows } = await client.query(
+    `SELECT b.id, b.user_id, b.event_id, b.tickets, b.status, e.starts_at
+     FROM bookings b JOIN events e ON e.id = b.event_id
+     WHERE b.id = $1
+     FOR UPDATE OF b`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    eventId: row.event_id,
+    tickets: row.tickets,
+    status: row.status,
+    eventStartsAt: row.starts_at,
+  };
+}
+
+async function markCancelled(id, client) {
+  await client.query("UPDATE bookings SET status = 'cancelled', cancelled_at = NOW() WHERE id = $1", [id]);
+}
+
+module.exports = { create, findById, findByUser, lockById, markCancelled };

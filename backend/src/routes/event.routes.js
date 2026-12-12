@@ -3,6 +3,7 @@
  */
 const { Router } = require('express');
 const eventController = require('../controllers/event.controller');
+const bookingController = require('../controllers/booking.controller');
 const { authenticate, requireRole } = require('../middlewares/auth');
 
 const router = Router();
@@ -16,5 +17,7 @@ router.get('/search', eventController.search);
 router.post('/', adminOnly, eventController.create);
 router.put('/:id', adminOnly, eventController.update);
 router.delete('/:id', adminOnly, eventController.remove);
+router.post('/:id/book', bookingController.book);
+router.post('/:id/add-seats', adminOnly, eventController.addSeats);
 
 module.exports = router;

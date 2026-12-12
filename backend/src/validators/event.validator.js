@@ -4,13 +4,13 @@
  */
 const { EVENT_CATEGORIES } = require('../constants/events');
 const { parseIsoDate } = require('../utils/dates');
-const { ValidationError, NotFoundError } = require('../utils/errors');
+const { ValidationError } = require('../utils/errors');
+const { parseId } = require('./common');
 
 const EVENT_CODE_PATTERN = /^[A-Z0-9_-]{2,32}$/;
 const TEXT_MAX_LENGTH = 150;
 const MAX_TICKET_PRICE = 99999999.99; // fits NUMERIC(10, 2)
 const MAX_SEATS = 1000000;
-const MAX_ID = 2147483647; // PostgreSQL INTEGER
 const PRICE_QUERY_PATTERN = /^\d+(\.\d{1,2})?$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -157,14 +157,9 @@ function validateSearchQuery(query = {}) {
   return filters;
 }
 
-/**
- * Parses an :id route parameter. Anything that cannot be an event id is
- * reported as "not found", the same as an id that does not exist.
- */
+/** Parses an event :id route parameter. @throws {NotFoundError} */
 function parseEventId(value) {
-  const id = /^\d+$/.test(value) ? Number(value) : NaN;
-  if (!Number.isInteger(id) || id < 1 || id > MAX_ID) throw new NotFoundError('Event not found');
-  return id;
+  return parseId(value, 'Event not found');
 }
 
 module.exports = { validateCreateEvent, validateUpdateEvent, validateSearchQuery, parseEventId };

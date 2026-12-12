@@ -8,6 +8,7 @@ const {
   validateSearchQuery,
   parseEventId,
 } = require('../validators/event.validator');
+const { validateSeatsToAdd } = require('../validators/booking.validator');
 const { ConflictError, NotFoundError } = require('../utils/errors');
 
 const UNIQUE_VIOLATION = '23505';
@@ -56,10 +57,20 @@ async function updateEvent(idParam, input) {
   return event;
 }
 
+/** Adds seats to an event in one atomic update. @throws {NotFoundError} {ValidationError} */
+async function addSeats(idParam, input) {
+  const id = parseEventId(idParam);
+  const seats = validateSeatsToAdd(input);
+
+  const event = await eventRepository.changeSeats(id, seats);
+  if (!event) throw new NotFoundError('Event not found');
+  return event;
+}
+
 /** Deletes an event and its bookings. @throws {NotFoundError} */
 async function deleteEvent(idParam) {
   const id = parseEventId(idParam);
   if (!(await eventRepository.remove(id))) throw new NotFoundError('Event not found');
 }
 
-module.exports = { createEvent, listUpcomingEvents, searchEvents, updateEvent, deleteEvent };
+module.exports = { createEvent, listUpcomingEvents, searchEvents, updateEvent, addSeats, deleteEvent };

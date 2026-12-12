@@ -23,9 +23,14 @@ async function update(req, res) {
   res.json({ event });
 }
 
+async function addSeats(req, res) {
+  const event = await eventService.addSeats(req.params.id, req.body);
+  res.json({ event });
+}
+
 async function remove(req, res) {
   await eventService.deleteEvent(req.params.id);
   res.status(204).end();
 }
 
-module.exports = { create, list, search, update, remove };
+module.exports = { create, list, search, update, addSeats, remove };
