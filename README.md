@@ -126,6 +126,31 @@ All errors share one shape: `{ "error": { "message": "...", "details": { "<field
 | POST | `/api/auth/login` | Log in with `{ email, password }`. Returns a short-lived access token and sets the refresh token cookie. | 200 `{ accessToken, user }`, 400 missing fields, 401 invalid email or password |
 | POST | `/api/auth/refresh` | Uses the refresh cookie to issue a new access token, and rotates the refresh token. | 200 `{ accessToken, user }`, 401 missing, expired, revoked or reused token |
 | POST | `/api/auth/logout` | Revokes the current refresh token and clears the cookie. | 204 |
+| GET | `/api/events` | Upcoming events, soonest first. *Signed in.* | 200 `{ events }` |
+| GET | `/api/events/search` | Upcoming events filtered by `name`, `venue` (partial, case-insensitive), `category`, `from`/`to` (dates; a date-only `to` includes that day), `minPrice`/`maxPrice`. Filters combine. *Signed in.* | 200 `{ events }`, 400 invalid filter |
+| POST | `/api/events` | Create an event. *Admin.* | 201 `{ event }`, 400 invalid input, 409 duplicate event code |
+| PUT | `/api/events/:id` | Update the fields sent. *Admin.* | 200 `{ event }`, 400, 404, 409 duplicate event code |
+| DELETE | `/api/events/:id` | Delete an event and its bookings. *Admin.* | 204, 404 |
+
+Event body (all fields required to create; any subset to update):
+
+```json
+{
+  "eventCode": "ROCK-2027",
+  "name": "Rock Night",
+  "venue": "City Arena",
+  "category": "concert",
+  "startsAt": "2027-03-01T18:30:00Z",
+  "ticketPrice": 499.5,
+  "seatsAvailable": 100
+}
+```
+
+- `eventCode`: 2–32 letters, digits, `-` or `_`; stored in upper case; unique regardless of letter case.
+- `category`: `concert`, `conference`, `sports`, `theatre`, `comedy`, `workshop` or `other`.
+- `startsAt`: ISO 8601 with a timezone, and in the future.
+- `ticketPrice`: 0 or more, with at most 2 decimals.
+- `seatsAvailable`: a whole number, 0 or more.
 
 #### Authentication flow
 

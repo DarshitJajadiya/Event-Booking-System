@@ -1,0 +1,102 @@
+/**
+ * Data access for the events table. The only module that writes SQL for events.
+ */
+const db = require('../db');
+
+const COLUMNS =
+  'id, event_code, name, venue, category, starts_at, ticket_price, seats_available, created_at, updated_at';
+
+/** API field name -> column name, for the fields an admin can set. */
+const WRITABLE_COLUMNS = {
+  eventCode: 'event_code',
+  name: 'name',
+  venue: 'venue',
+  category: 'category',
+  startsAt: 'starts_at',
+  ticketPrice: 'ticket_price',
+  seatsAvailable: 'seats_available',
+};
+
+/** Maps a database row to the API shape. NUMERIC arrives as a string from pg. */
+function toEvent(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    eventCode: row.event_code,
+    name: row.name,
+    venue: row.venue,
+    category: row.category,
+    startsAt: row.starts_at.toISOString(),
+    ticketPrice: Number(row.ticket_price),
+    seatsAvailable: row.seats_available,
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
+/** Escapes LIKE wildcards so user input is matched literally. */
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, '\\$&');
+}
+
+async function create(fields, createdBy) {
+  const columns = Object.keys(fields).map((field) => WRITABLE_COLUMNS[field]);
+  const values = Object.values(fields);
+  const placeholders = values.map((_, i) => `$${i + 1}`);
+
+  const { rows } = await db.query(
+    `INSERT INTO events (${columns.join(', ')}, created_by)
+     VALUES (${placeholders.join(', ')}, $${values.length + 1})
+     RETURNING ${COLUMNS}`,
+    [...values, createdBy],
+  );
+  return toEvent(rows[0]);
+}
+
+/**
+ * Upcoming events (start time still in the future) matching every given
+ * filter, soonest first. With no filters, returns all upcoming events.
+ * @param {{ name?, venue?, category?, from?: Date, before?: Date, minPrice?, maxPrice? }} filters
+ */
+async function findUpcoming(filters = {}) {
+  const conditions = ['starts_at > NOW()'];
+  const params = [];
+  const addCondition = (sql, value) => {
+    params.push(value);
+    conditions.push(sql.replace('?', `$${params.length}`));
+  };
+
+  if (filters.name) addCondition('name ILIKE ?', `%${escapeLike(filters.name)}%`);
+  if (filters.venue) addCondition('venue ILIKE ?', `%${escapeLike(filters.venue)}%`);
+  if (filters.category) addCondition('category = ?', filters.category);
+  if (filters.from) addCondition('starts_at >= ?', filters.from);
+  if (filters.before) addCondition('starts_at < ?', filters.before);
+  if (filters.minPrice !== undefined) addCondition('ticket_price >= ?', filters.minPrice);
+  if (filters.maxPrice !== undefined) addCondition('ticket_price <= ?', filters.maxPrice);
+
+  const { rows } = await db.query(
+    `SELECT ${COLUMNS} FROM events WHERE ${conditions.join(' AND ')} ORDER BY starts_at, id`,
+    params,
+  );
+  return rows.map(toEvent);
+}
+
+/** Updates the given fields; returns the updated event, or null if it does not exist. */
+async function update(id, fields) {
+  const entries = Object.entries(fields);
+  const assignments = entries.map(([field], i) => `${WRITABLE_COLUMNS[field]} = $${i + 2}`);
+
+  const { rows } = await db.query(
+    `UPDATE events SET ${assignments.join(', ')} WHERE id = $1 RETURNING ${COLUMNS}`,
+    [id, ...entries.map(([, value]) => value)],
+  );
+  return toEvent(rows[0]);
+}
+
+/** Deletes the event (and, via ON DELETE CASCADE, its bookings). Returns true if it existed. */
+async function remove(id) {
+  const { rowCount } = await db.query('DELETE FROM events WHERE id = $1', [id]);
+  return rowCount > 0;
+}
+
+module.exports = { create, findUpcoming, update, remove };

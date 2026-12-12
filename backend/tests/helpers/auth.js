@@ -2,6 +2,7 @@
  * Helpers for tests that need registered users and session cookies.
  */
 const request = require('supertest');
+const { seedAdmin } = require('../../src/db/seed');
 
 const REFRESH_COOKIE = 'refreshToken';
 
@@ -35,10 +36,30 @@ async function loginUser(app, { email, password }) {
   return { res, accessToken: res.body.accessToken, refreshToken: getRefreshToken(res) };
 }
 
+/**
+ * Creates the admin account (via the seed) and a regular user, logs both in
+ * and returns ready-to-use Authorization header values plus their user ids.
+ */
+async function createSessions(app) {
+  const adminDetails = { name: 'Site Admin', email: 'admin@example.com', password: 'admin-pass-123' };
+  await seedAdmin(adminDetails);
+  const userDetails = await registerUser(app, { email: 'user@example.com' });
+
+  const admin = await loginUser(app, adminDetails);
+  const user = await loginUser(app, userDetails);
+  return {
+    adminAuth: `Bearer ${admin.accessToken}`,
+    userAuth: `Bearer ${user.accessToken}`,
+    adminId: admin.res.body.user.id,
+    userId: user.res.body.user.id,
+  };
+}
+
 module.exports = {
   REFRESH_COOKIE,
   registerUser,
   loginUser,
+  createSessions,
   getRefreshSetCookie,
   getRefreshToken,
   refreshCookieHeader,
