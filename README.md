@@ -116,6 +116,19 @@ All errors share one shape: `{ "error": { "message": "...", "details": { "<field
 |--------|----------|-------------|-----------|
 | GET  | `/api/health` | Liveness check | 200 |
 | POST | `/api/auth/register` | Register with `{ name, email, password }`. Every new account gets the `user` role. | 201 `{ user }`, 400 invalid input, 409 email already registered |
+| POST | `/api/auth/login` | Log in with `{ email, password }`. Returns a short-lived access token and sets the refresh token cookie. | 200 `{ accessToken, user }`, 400 missing fields, 401 invalid email or password |
+| POST | `/api/auth/refresh` | Uses the refresh cookie to issue a new access token, and rotates the refresh token. | 200 `{ accessToken, user }`, 401 missing, expired, revoked or reused token |
+| POST | `/api/auth/logout` | Revokes the current refresh token and clears the cookie. | 204 |
+
+#### Authentication flow
+
+- **Access token:** a JWT (default lifetime 15 minutes, `ACCESS_TOKEN_EXPIRES_IN`). Send it as
+  `Authorization: Bearer <accessToken>`. The frontend keeps it in memory only.
+- **Refresh token:** a random value (default lifetime 7 days, `REFRESH_TOKEN_EXPIRES_IN`) in an
+  `httpOnly` cookie limited to `/api/auth`, so page scripts cannot read it. Only its SHA-256 hash
+  is stored in the database.
+- **Rotation:** every refresh revokes the used token and issues a new one. If a revoked token is
+  presented again, it may have been stolen, so all of that user's sessions are revoked.
 
 ### Frontend Setup
 

@@ -4,6 +4,7 @@
  */
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
 const config = require('./config/env');
 const apiRoutes = require('./routes');
@@ -13,8 +14,10 @@ function createApp() {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: config.corsOrigin }));
+  // credentials: true lets the browser send the refresh-token cookie cross-origin.
+  app.use(cors({ origin: config.corsOrigin, credentials: true }));
   app.use(express.json());
+  app.use(cookieParser());
 
   app.use('/api', apiRoutes);
 

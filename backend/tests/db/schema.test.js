@@ -101,7 +101,7 @@ describe('migrations', () => {
     const after = await pool.query('SELECT name FROM schema_migrations ORDER BY name');
     expect(appliedNow).toEqual([]);
     expect(after.rows).toEqual(before.rows);
-    expect(after.rows.length).toBeGreaterThanOrEqual(3);
+    expect(after.rows.length).toBeGreaterThanOrEqual(4);
   });
 });
 
@@ -198,5 +198,51 @@ describe('bookings table', () => {
     await expect(
       insertBooking({ user_id: user.id, event_id: 999999999 }),
     ).rejects.toMatchObject({ code: FOREIGN_KEY_VIOLATION });
+  });
+});
+
+describe('refresh_tokens table', () => {
+  /** Inserts a refresh token row for the given user and returns it. */
+  async function insertRefreshToken(overrides = {}) {
+    const token = {
+      token_hash: 'a'.repeat(64),
+      expires_at: '2099-01-01T00:00:00Z',
+      ...overrides,
+    };
+    const columns = Object.keys(token);
+    const placeholders = columns.map((_, i) => `$${i + 1}`);
+    const { rows } = await client.query(
+      `INSERT INTO refresh_tokens (${columns.join(', ')}) VALUES (${placeholders.join(', ')}) RETURNING *`,
+      Object.values(token),
+    );
+    return rows[0];
+  }
+
+  it('stores a token hash for a user, active until revoked', async () => {
+    const user = await insertUser();
+
+    const token = await insertRefreshToken({ user_id: user.id });
+
+    expect(token).toMatchObject({ user_id: user.id, token_hash: 'a'.repeat(64), revoked_at: null });
+    expect(token.expires_at).toBeInstanceOf(Date);
+  });
+
+  it('rejects a duplicate token hash', async () => {
+    const user = await insertUser();
+    await insertRefreshToken({ user_id: user.id });
+
+    await expect(insertRefreshToken({ user_id: user.id })).rejects.toMatchObject({
+      code: UNIQUE_VIOLATION,
+    });
+  });
+
+  it('deletes a user\'s tokens when the user is deleted', async () => {
+    const user = await insertUser();
+    await insertRefreshToken({ user_id: user.id });
+
+    await client.query('DELETE FROM users WHERE id = $1', [user.id]);
+
+    const { rowCount } = await client.query('SELECT 1 FROM refresh_tokens WHERE user_id = $1', [user.id]);
+    expect(rowCount).toBe(0);
   });
 });

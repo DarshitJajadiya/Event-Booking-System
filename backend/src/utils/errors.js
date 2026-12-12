@@ -19,6 +19,13 @@ class ValidationError extends AppError {
   }
 }
 
+/** The caller is not authenticated or their credentials are wrong (401). */
+class UnauthorizedError extends AppError {
+  constructor(message = 'Authentication required') {
+    super(message, 401);
+  }
+}
+
 /** The request clashes with existing data, e.g. a duplicate email (409). */
 class ConflictError extends AppError {
   constructor(message) {
@@ -33,4 +40,4 @@ class NotFoundError extends AppError {
   }
 }
 
-module.exports = { AppError, ValidationError, ConflictError, NotFoundError };
+module.exports = { AppError, ValidationError, UnauthorizedError, ConflictError, NotFoundError };

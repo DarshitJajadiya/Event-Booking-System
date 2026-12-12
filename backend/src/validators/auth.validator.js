@@ -39,4 +39,23 @@ function validateRegistration(body = {}) {
   return { name, email, password };
 }
 
-module.exports = { validateRegistration };
+/**
+ * Validates a login payload. Only checks presence and type: format rules are
+ * not applied, so a login attempt never reveals the registration rules.
+ * @returns {{ email: string, password: string }} normalised email
+ * @throws {ValidationError}
+ */
+function validateLogin(body = {}) {
+  const errors = {};
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const { password } = body;
+
+  if (!email) errors.email = 'Email is required';
+  if (typeof password !== 'string' || password.length === 0) errors.password = 'Password is required';
+
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+
+  return { email, password };
+}
+
+module.exports = { validateRegistration, validateLogin };

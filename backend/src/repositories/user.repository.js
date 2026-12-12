@@ -27,6 +27,12 @@ async function findByEmail(email) {
   return toUser(rows[0]);
 }
 
+/** Finds a user by id (without the password hash). */
+async function findById(id) {
+  const { rows } = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM users WHERE id = $1`, [id]);
+  return toUser(rows[0]);
+}
+
 /**
  * Inserts a user with the default "user" role. The role is never taken from
  * input here, so nobody can register themselves as an admin.
@@ -39,4 +45,4 @@ async function create({ name, email, passwordHash }) {
   return toUser(rows[0]);
 }
 
-module.exports = { findByEmail, create };
+module.exports = { findByEmail, findById, create };

@@ -4,11 +4,25 @@
 const bcrypt = require('bcrypt');
 const config = require('../config/env');
 const userRepository = require('../repositories/user.repository');
-const { validateRegistration } = require('../validators/auth.validator');
-const { ConflictError } = require('../utils/errors');
+const { validateRegistration, validateLogin } = require('../validators/auth.validator');
+const sessionService = require('./session.service');
+const { ConflictError, UnauthorizedError } = require('../utils/errors');
 
 const UNIQUE_VIOLATION = '23505';
 const EMAIL_TAKEN_MESSAGE = 'An account with this email is already registered';
+// Same message for unknown email and wrong password, so logins cannot be used
+// to find out which emails have accounts.
+const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
+
+let dummyHashPromise;
+/**
+ * A hash to compare against when the email is unknown, so that a failed login
+ * takes about as long whether or not the account exists (no timing leak).
+ */
+function getDummyHash() {
+  dummyHashPromise ??= bcrypt.hash('dummy-password-for-timing', config.auth.bcryptSaltRounds);
+  return dummyHashPromise;
+}
 
 /**
  * Registers a new regular user.
@@ -35,4 +49,24 @@ async function register(input) {
   }
 }
 
-module.exports = { register };
+/**
+ * Checks credentials and starts a session.
+ * @returns {{ accessToken: string, refreshToken: string, user: object }} user without the password hash
+ * @throws {ValidationError} when email or password is missing
+ * @throws {UnauthorizedError} when the credentials are wrong
+ */
+async function login(input) {
+  const { email, password } = validateLogin(input);
+
+  const found = await userRepository.findByEmail(email);
+  const passwordMatches = await bcrypt.compare(password, found ? found.passwordHash : await getDummyHash());
+
+  if (!found || !passwordMatches) {
+    throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE);
+  }
+
+  const { passwordHash, ...user } = found;
+  return { ...(await sessionService.createSession(user)), user };
+}
+
+module.exports = { register, login };
