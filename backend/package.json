@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "src/server.js",
   "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
     "db:migrate": "node scripts/migrate.js",
     "db:migrate:test": "node scripts/migrate.js --test",
     "test": "jest --runInBand",

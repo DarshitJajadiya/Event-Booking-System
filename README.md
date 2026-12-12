@@ -89,7 +89,10 @@ cd backend
 npm install
 cp .env.example .env      # then set DB_PASSWORD (and other values if they differ)
 npm run db:migrate        # creates the database if missing and applies all migrations
+npm run dev               # starts the API on http://localhost:5000 with auto-reload
 ```
+
+Check it is running: `GET http://localhost:5000/api/health` returns `{ "status": "ok" }`.
 
 `npm run db:migrate` is safe to run repeatedly: it only applies migrations that have not run yet
 (tracked in the `schema_migrations` table). `npm test` sets up its own `event_booking_system_test`
@@ -104,6 +107,15 @@ database automatically, so your development data is never touched.
 | `bookings` | User, event, tickets, total price, booked at, status | At least 1 ticket; status `confirmed` or `cancelled`; `cancelled_at` set exactly when cancelled |
 
 Migrations live in `backend/database/migrations/` as plain, numbered SQL files.
+
+#### API
+
+All errors share one shape: `{ "error": { "message": "...", "details": { "<field>": "..." } } }`.
+
+| Method | Endpoint | Description | Responses |
+|--------|----------|-------------|-----------|
+| GET  | `/api/health` | Liveness check | 200 |
+| POST | `/api/auth/register` | Register with `{ name, email, password }`. Every new account gets the `user` role. | 201 `{ user }`, 400 invalid input, 409 email already registered |
 
 ### Frontend Setup
 
