@@ -87,7 +87,23 @@ cd Event-Booking-System
 ```bash
 cd backend
 npm install
+cp .env.example .env      # then set DB_PASSWORD (and other values if they differ)
+npm run db:migrate        # creates the database if missing and applies all migrations
 ```
+
+`npm run db:migrate` is safe to run repeatedly: it only applies migrations that have not run yet
+(tracked in the `schema_migrations` table). `npm test` sets up its own `event_booking_system_test`
+database automatically, so your development data is never touched.
+
+#### Database schema
+
+| Table      | Purpose | Key rules enforced by the database |
+|------------|---------|-------------------------------------|
+| `users`    | Accounts that can log in (`role` is `user` or `admin`) | Email unique (case-insensitive) |
+| `events`   | Code, name, venue, category, start time, ticket price, seats available | Event code unique (case-insensitive); price and seats never negative; known categories only |
+| `bookings` | User, event, tickets, total price, booked at, status | At least 1 ticket; status `confirmed` or `cancelled`; `cancelled_at` set exactly when cancelled |
+
+Migrations live in `backend/database/migrations/` as plain, numbered SQL files.
 
 ### Frontend Setup
 
