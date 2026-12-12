@@ -21,6 +21,16 @@ function signAccessToken(user) {
   });
 }
 
+/**
+ * Verifies an access token's signature (HS256 only, so unsigned "alg: none"
+ * tokens are refused) and expiry.
+ * @returns the decoded payload
+ * @throws if the token is invalid or expired
+ */
+function verifyAccessToken(token) {
+  return jwt.verify(token, config.auth.jwtSecret, { algorithms: [ALGORITHM] });
+}
+
 /** Creates a new random refresh token (URL-safe, 384 bits of randomness). */
 function generateRefreshToken() {
   return crypto.randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
@@ -31,4 +41,4 @@ function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-module.exports = { signAccessToken, generateRefreshToken, hashToken };
+module.exports = { signAccessToken, verifyAccessToken, generateRefreshToken, hashToken };

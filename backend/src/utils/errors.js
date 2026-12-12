@@ -26,6 +26,13 @@ class UnauthorizedError extends AppError {
   }
 }
 
+/** The caller is signed in but not allowed to do this (403). */
+class ForbiddenError extends AppError {
+  constructor(message = 'You do not have permission to perform this action') {
+    super(message, 403);
+  }
+}
+
 /** The request clashes with existing data, e.g. a duplicate email (409). */
 class ConflictError extends AppError {
   constructor(message) {
@@ -40,4 +47,11 @@ class NotFoundError extends AppError {
   }
 }
 
-module.exports = { AppError, ValidationError, UnauthorizedError, ConflictError, NotFoundError };
+module.exports = {
+  AppError,
+  ValidationError,
+  UnauthorizedError,
+  ForbiddenError,
+  ConflictError,
+  NotFoundError,
+};

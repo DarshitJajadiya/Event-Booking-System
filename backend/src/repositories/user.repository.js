@@ -45,4 +45,25 @@ async function create({ name, email, passwordHash }) {
   return toUser(rows[0]);
 }
 
-module.exports = { findByEmail, findById, create };
+/**
+ * Inserts a user with the admin role. Only for trusted setup code (the seed
+ * script); no API route calls this.
+ */
+async function createAdmin({ name, email, passwordHash }) {
+  const { rows } = await db.query(
+    `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, 'admin') RETURNING ${PUBLIC_COLUMNS}`,
+    [name, email, passwordHash],
+  );
+  return toUser(rows[0]);
+}
+
+/** Gives an existing user the admin role. Only for trusted setup code. */
+async function promoteToAdmin(id) {
+  const { rows } = await db.query(
+    `UPDATE users SET role = 'admin' WHERE id = $1 RETURNING ${PUBLIC_COLUMNS}`,
+    [id],
+  );
+  return toUser(rows[0]);
+}
+
+module.exports = { findByEmail, findById, create, createAdmin, promoteToAdmin };

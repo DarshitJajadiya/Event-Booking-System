@@ -1,11 +1,10 @@
 /**
  * Authentication business logic: no HTTP and no SQL here.
  */
-const bcrypt = require('bcrypt');
-const config = require('../config/env');
 const userRepository = require('../repositories/user.repository');
 const { validateRegistration, validateLogin } = require('../validators/auth.validator');
 const sessionService = require('./session.service');
+const { hashPassword, verifyPassword } = require('../utils/password');
 const { ConflictError, UnauthorizedError } = require('../utils/errors');
 
 const UNIQUE_VIOLATION = '23505';
@@ -20,7 +19,7 @@ let dummyHashPromise;
  * takes about as long whether or not the account exists (no timing leak).
  */
 function getDummyHash() {
-  dummyHashPromise ??= bcrypt.hash('dummy-password-for-timing', config.auth.bcryptSaltRounds);
+  dummyHashPromise ??= hashPassword('dummy-password-for-timing');
   return dummyHashPromise;
 }
 
@@ -37,7 +36,7 @@ async function register(input) {
     throw new ConflictError(EMAIL_TAKEN_MESSAGE);
   }
 
-  const passwordHash = await bcrypt.hash(password, config.auth.bcryptSaltRounds);
+  const passwordHash = await hashPassword(password);
 
   try {
     return await userRepository.create({ name, email, passwordHash });
@@ -59,7 +58,7 @@ async function login(input) {
   const { email, password } = validateLogin(input);
 
   const found = await userRepository.findByEmail(email);
-  const passwordMatches = await bcrypt.compare(password, found ? found.passwordHash : await getDummyHash());
+  const passwordMatches = await verifyPassword(password, found ? found.passwordHash : await getDummyHash());
 
   if (!found || !passwordMatches) {
     throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE);

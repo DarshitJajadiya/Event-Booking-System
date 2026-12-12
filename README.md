@@ -87,10 +87,17 @@ cd Event-Booking-System
 ```bash
 cd backend
 npm install
-cp .env.example .env      # then set DB_PASSWORD (and other values if they differ)
-npm run db:migrate        # creates the database if missing and applies all migrations
+cp .env.example .env      # then set DB_PASSWORD, JWT_SECRET and the ADMIN_* values
+npm run db:setup          # creates the database, applies migrations and creates the admin account
 npm run dev               # starts the API on http://localhost:5000 with auto-reload
 ```
+
+`npm run db:setup` runs two commands you can also run on their own:
+
+- `npm run db:migrate`: creates the database if missing and applies pending migrations.
+- `npm run db:seed`: creates the admin account from `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+  Registration only ever creates regular users, so this is how the admin is made. Running it again
+  changes nothing; if a regular account already uses that email, it is promoted to admin.
 
 Check it is running: `GET http://localhost:5000/api/health` returns `{ "status": "ok" }`.
 
@@ -129,6 +136,8 @@ All errors share one shape: `{ "error": { "message": "...", "details": { "<field
   is stored in the database.
 - **Rotation:** every refresh revokes the used token and issues a new one. If a revoked token is
   presented again, it may have been stolen, so all of that user's sessions are revoked.
+- **Protected routes:** require a valid access token (otherwise `401`). Admin-only routes also
+  require the `admin` role (otherwise `403`).
 
 ### Frontend Setup
 

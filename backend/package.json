@@ -7,6 +7,8 @@
     "start": "node src/server.js",
     "db:migrate": "node scripts/migrate.js",
     "db:migrate:test": "node scripts/migrate.js --test",
+    "db:seed": "node scripts/seed.js",
+    "db:setup": "npm run db:migrate && npm run db:seed",
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage"
   },
